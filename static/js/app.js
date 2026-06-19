@@ -10,13 +10,15 @@ let appState = {
     lastFetched: null,  // Timestamp of the last successful fetch
     currentCategory: 'all',
     searchQuery: '',
-    sortBy: 'newest'
+    sortBy: 'newest',
+    theme: 'dark'
 };
 
 // DOM Elements
 const elements = {
     refreshBtn: document.getElementById('refresh-btn'),
     refreshSpinner: document.getElementById('refresh-spinner'),
+    exportCsvBtn: document.getElementById('export-csv-btn'),
     notesContainer: document.getElementById('notes-container'),
     searchInput: document.getElementById('search-input'),
     clearSearchBtn: document.getElementById('clear-search'),
@@ -53,20 +55,29 @@ const elements = {
     
     // X Preview elements
     xPreviewText: document.getElementById('x-preview-text'),
-    xPreviewCardTitle: document.getElementById('x-preview-card-title')
+    xPreviewCardTitle: document.getElementById('x-preview-card-title'),
+    themeToggleBtn: document.getElementById('theme-toggle')
 };
 
 // Initialize Application
 document.addEventListener('DOMContentLoaded', () => {
+    // Load theme setting
+    const savedTheme = localStorage.getItem('theme') || 'dark';
+    document.documentElement.setAttribute('data-theme', savedTheme);
+    appState.theme = savedTheme;
+    updateThemeIcon(savedTheme);
+
     setupEventListeners();
     fetchReleaseNotes();
 });
 
 // Setup Event Listeners
 function setupEventListeners() {
-    // Refresh handlers
+    // Theme toggle and Refresh handlers
+    elements.themeToggleBtn.addEventListener('click', toggleTheme);
     elements.refreshBtn.addEventListener('click', fetchReleaseNotes);
     elements.errorRetryBtn.addEventListener('click', fetchReleaseNotes);
+    elements.exportCsvBtn.addEventListener('click', exportToCSV);
     
     // Search handlers
     elements.searchInput.addEventListener('input', handleSearchInput);
@@ -148,6 +159,7 @@ async function fetchReleaseNotes() {
         elements.errorMessage.textContent = error.message || 'Connection timed out or failed to parse feed.';
         elements.errorBanner.classList.remove('hidden');
         elements.notesContainer.innerHTML = '';
+        elements.exportCsvBtn.disabled = true;
     } finally {
         showLoading(false);
     }
@@ -158,6 +170,7 @@ function showLoading(isLoading) {
     if (isLoading) {
         elements.refreshSpinner.classList.remove('hidden');
         elements.refreshBtn.disabled = true;
+        elements.exportCsvBtn.disabled = true;
         
         // Render skeletons if there's no data yet
         if (appState.notes.length === 0) {
@@ -267,6 +280,7 @@ function applyFiltersAndRender() {
     });
     
     appState.filteredNotes = result;
+    elements.exportCsvBtn.disabled = result.length === 0;
     renderNotes();
 }
 
@@ -308,9 +322,14 @@ function renderNotes() {
                         <span class="card-date"><i class="fa-regular fa-calendar"></i> ${note.formatted_date || note.updated}</span>
                     </div>
                     
-                    <button class="share-action-link" title="Customize and tweet about this update" data-tweet-id="${note.id}">
-                        <i class="fa-brands fa-x-twitter"></i>
-                    </button>
+                    <div class="card-actions">
+                        <button class="copy-action-link" title="Copy update to clipboard" data-copy-id="${note.id}">
+                            <i class="fa-regular fa-copy"></i>
+                        </button>
+                        <button class="share-action-link" title="Customize and tweet about this update" data-tweet-id="${note.id}">
+                            <i class="fa-brands fa-x-twitter"></i>
+                        </button>
+                    </div>
                 </div>
                 
                 <h2 class="card-title">${note.title}</h2>
@@ -318,12 +337,26 @@ function renderNotes() {
             </div>
         `;
         
-        // Event listener for selecting cards (except if clicking links or the individual tweet share button)
+        // Event listener for selecting cards (except if clicking links or any card buttons)
         card.addEventListener('click', (e) => {
-            const isClickableElement = e.target.closest('a') || e.target.closest('button') || e.target.closest('.share-action-link');
+            const isClickableElement = e.target.closest('a') || e.target.closest('button') || e.target.closest('.share-action-link') || e.target.closest('.copy-action-link');
             if (!isClickableElement) {
                 toggleNoteSelection(note.id);
             }
+        });
+        
+        // Copy Button Handler
+        const copyBtn = card.querySelector('.copy-action-link');
+        copyBtn.addEventListener('click', (e) => {
+            e.stopPropagation(); // Avoid triggering card selection
+            
+            const div = document.createElement("div");
+            div.innerHTML = note.content;
+            const plainContent = div.textContent || div.innerText || "";
+            
+            const copyText = `Google BigQuery Release - ${note.category}\nDate: ${note.formatted_date || note.updated}\nTitle: ${note.title}\n\n${plainContent}\n\nLink: ${note.link}`;
+            
+            copyToClipboard(copyText, copyBtn);
         });
         
         // Direct Share Button on the card header
@@ -521,4 +554,98 @@ function handleTweetSubmit() {
     
     closeTweetModal();
     clearSelection();
+}
+
+// Copy to Clipboard Utility
+function copyToClipboard(text, buttonElement) {
+    navigator.clipboard.writeText(text).then(() => {
+        const icon = buttonElement.querySelector('i');
+        const originalClass = icon.className;
+        
+        icon.className = 'fa-solid fa-check';
+        buttonElement.classList.add('copied');
+        
+        setTimeout(() => {
+            icon.className = originalClass;
+            buttonElement.classList.remove('copied');
+        }, 1500);
+    }).catch(err => {
+        console.error('Failed to copy text: ', err);
+    });
+}
+
+// Export Filtered Release Notes to CSV File
+function exportToCSV() {
+    if (appState.filteredNotes.length === 0) {
+        alert("No release notes available to export.");
+        return;
+    }
+    
+    const headers = ["ID", "Category", "Date", "Title", "Content", "Link"];
+    const rows = appState.filteredNotes.map(note => {
+        const div = document.createElement("div");
+        div.innerHTML = note.content;
+        const plainContent = div.textContent || div.innerText || "";
+        
+        return [
+            note.id,
+            note.category,
+            note.formatted_date || note.updated,
+            note.title,
+            plainContent,
+            note.link
+        ];
+    });
+    
+    const csvContent = [
+        headers.map(h => escapeCSVField(h)).join(","),
+        ...rows.map(row => row.map(cell => escapeCSVField(cell)).join(","))
+    ].join("\n");
+    
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    
+    const dateStr = new Date().toISOString().slice(0, 10);
+    link.setAttribute("href", url);
+    link.setAttribute("download", `bigquery_release_notes_${dateStr}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+// Escape values for CSV compatibility
+function escapeCSVField(val) {
+    if (val === undefined || val === null) return '""';
+    let str = String(val);
+    str = str.replace(/"/g, '""');
+    if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
+        return `"${str}"`;
+    }
+    return str;
+}
+
+// Toggle page color scheme between dark and light modes
+function toggleTheme() {
+    const currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+    const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+    
+    document.documentElement.setAttribute('data-theme', newTheme);
+    appState.theme = newTheme;
+    localStorage.setItem('theme', newTheme);
+    
+    updateThemeIcon(newTheme);
+}
+
+// Update the theme toggle button icon and title based on active theme
+function updateThemeIcon(theme) {
+    const icon = elements.themeToggleBtn.querySelector('i');
+    if (theme === 'light') {
+        icon.className = 'fa-solid fa-moon';
+        elements.themeToggleBtn.title = 'Switch to Dark Mode';
+    } else {
+        icon.className = 'fa-solid fa-sun';
+        elements.themeToggleBtn.title = 'Switch to Light Mode';
+    }
 }

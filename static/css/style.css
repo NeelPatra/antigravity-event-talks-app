@@ -14,6 +14,7 @@
     --text-primary: #F8FAFC;
     --text-secondary: #94A3B8;
     --text-muted: #64748B;
+    --text-body: #E2E8F0;
     
     --primary: #38BDF8; /* Sky Cyan */
     --primary-glow: rgba(56, 189, 248, 0.15);
@@ -34,6 +35,14 @@
     --general: #C084FC; /* Purple */
     --general-bg: rgba(192, 132, 252, 0.1);
 
+    --bg-code: rgba(0, 0, 0, 0.3);
+    --border-code: rgba(255, 255, 255, 0.05);
+    --text-code: #F472B6;
+    --bg-pre: rgba(0, 0, 0, 0.4);
+    --gradient-end: #93C5FD;
+    --selected-bg: rgba(129, 140, 248, 0.05);
+    --selected-shadow: 0 0 15px rgba(129, 140, 248, 0.1);
+
     /* Typography */
     --font-sans: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --font-mono: 'JetBrains Mono', source-code-pro, Menlo, Monaco, Consolas, monospace;
@@ -47,6 +56,51 @@
     --shadow-md: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
     --shadow-glow: 0 0 25px rgba(56, 189, 248, 0.15);
     --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+[data-theme="light"] {
+    --bg-dark: #F1F5F9;
+    --bg-card: rgba(255, 255, 255, 0.75);
+    --bg-card-hover: rgba(255, 255, 255, 0.95);
+    --bg-modal: #FFFFFF;
+    --border-color: rgba(15, 23, 42, 0.08);
+    --border-hover: rgba(2, 132, 199, 0.4);
+    
+    --text-primary: #0F172A;
+    --text-secondary: #475569;
+    --text-muted: #64748B;
+    --text-body: #334155;
+    
+    --primary: #0284C7; /* Darker Cyan */
+    --primary-glow: rgba(2, 132, 199, 0.1);
+    --secondary: #4F46E5; /* Darker Indigo */
+    --secondary-glow: rgba(79, 70, 229, 0.1);
+    --accent-x: #111827;
+    --accent-x-bg: #E5E7EB;
+    --accent-x-hover: #D1D5DB;
+    
+    --success: #059669;
+    --success-bg: rgba(5, 150, 105, 0.1);
+    --info: #2563EB;
+    --info-bg: rgba(37, 99, 235, 0.1);
+    --warning: #EA580C;
+    --warning-bg: rgba(234, 88, 12, 0.1);
+    --danger: #DC2626;
+    --danger-bg: rgba(220, 38, 38, 0.1);
+    --general: #9333EA;
+    --general-bg: rgba(147, 51, 234, 0.1);
+
+    --bg-code: rgba(0, 0, 0, 0.05);
+    --border-code: rgba(0, 0, 0, 0.08);
+    --text-code: #C026D3; /* Purple pink in light mode */
+    --bg-pre: rgba(0, 0, 0, 0.02);
+    --gradient-end: #1D4ED8;
+    --selected-bg: rgba(79, 70, 229, 0.06);
+    --selected-shadow: 0 0 15px rgba(79, 70, 229, 0.12);
+
+    --shadow-sm: 0 2px 8px -2px rgba(0, 0, 0, 0.08);
+    --shadow-md: 0 10px 25px -5px rgba(0, 0, 0, 0.08);
+    --shadow-glow: 0 0 25px rgba(2, 132, 199, 0.1);
 }
 
 /* Base Reset */
@@ -158,7 +212,7 @@ body {
     font-size: 1.85rem;
     font-weight: 700;
     letter-spacing: -0.02em;
-    background: linear-gradient(to right, var(--text-primary) 30%, #93C5FD 100%);
+    background: linear-gradient(to right, var(--text-primary) 30%, var(--gradient-end) 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
 }
@@ -183,6 +237,12 @@ body {
     cursor: pointer;
     transition: var(--transition);
     border: 1px solid transparent;
+}
+
+.btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: none;
 }
 
 .btn-primary {
@@ -220,6 +280,13 @@ body {
 .btn-outline:hover {
     color: var(--text-primary);
     border-color: var(--text-secondary);
+}
+
+.theme-toggle-btn {
+    width: 42px;
+    height: 42px;
+    padding: 0 !important;
+    font-size: 1.1rem;
 }
 
 .btn-text-only {
@@ -465,8 +532,8 @@ body {
 /* Selected State for Card */
 .release-card.selected {
     border-color: var(--secondary);
-    background-color: rgba(129, 140, 248, 0.05);
-    box-shadow: 0 0 15px rgba(129, 140, 248, 0.1);
+    background-color: var(--selected-bg);
+    box-shadow: var(--selected-shadow);
 }
 
 .card-selection-area {
@@ -541,7 +608,13 @@ body {
     gap: 0.4rem;
 }
 
-.share-action-link {
+.card-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.share-action-link, .copy-action-link {
     background: transparent;
     border: none;
     color: var(--text-muted);
@@ -557,15 +630,23 @@ body {
     border: 1px solid transparent;
 }
 
-.release-card:hover .share-action-link {
+.release-card:hover .share-action-link,
+.release-card:hover .copy-action-link {
     color: var(--text-secondary);
 }
 
-.share-action-link:hover {
+.share-action-link:hover,
+.copy-action-link:hover {
     color: var(--text-primary) !important;
     background-color: rgba(255, 255, 255, 0.08);
     border-color: var(--border-color);
     transform: scale(1.05);
+}
+
+.copy-action-link.copied {
+    color: var(--success) !important;
+    border-color: var(--success) !important;
+    background-color: var(--success-bg) !important;
 }
 
 .card-title {
@@ -577,7 +658,7 @@ body {
 
 /* Nested Release HTML Content (Render styling) */
 .card-body-content {
-    color: #E2E8F0;
+    color: var(--text-body);
     font-size: 0.95rem;
     line-height: 1.6;
 }
@@ -598,7 +679,7 @@ body {
 }
 
 .card-body-content a:hover {
-    color: #93C5FD;
+    color: var(--gradient-end);
     border-bottom-style: solid;
 }
 
@@ -612,17 +693,17 @@ body {
 }
 
 .card-body-content code {
-    background-color: rgba(0, 0, 0, 0.3);
+    background-color: var(--bg-code);
     padding: 0.15rem 0.4rem;
     border-radius: 4px;
     font-family: var(--font-mono);
     font-size: 0.85rem;
-    border: 1px solid rgba(255, 255, 255, 0.05);
-    color: #F472B6; /* Light pink code highlights */
+    border: 1px solid var(--border-code);
+    color: var(--text-code); /* Light pink code highlights */
 }
 
 .card-body-content pre {
-    background-color: rgba(0, 0, 0, 0.4);
+    background-color: var(--bg-pre);
     padding: 1rem;
     border-radius: var(--radius-sm);
     overflow-x: auto;
@@ -634,7 +715,7 @@ body {
     background-color: transparent;
     border: none;
     padding: 0;
-    color: #E2E8F0;
+    color: var(--text-body);
     font-size: 0.85rem;
 }
 
@@ -653,7 +734,7 @@ body {
 }
 
 .card-body-content th {
-    background-color: rgba(255, 255, 255, 0.03);
+    background-color: var(--bg-code);
     font-weight: 600;
 }
 
@@ -1155,6 +1236,12 @@ body {
     }
 }
 
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
 /* Responsive Overrides */
 @media (max-width: 768px) {
     .app-container {
@@ -1168,8 +1255,10 @@ body {
     .header-actions {
         display: flex;
         justify-content: stretch;
+        gap: 0.5rem;
     }
     .header-actions button {
+        flex: 1;
         width: 100%;
     }
     .release-card {
